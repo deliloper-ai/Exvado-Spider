@@ -1,8 +1,8 @@
-import path from 'path'
 import { google } from 'googleapis'
 import { PluginBase } from '../plugin-base'
 import type { ProductKeyMap, RawProduct } from './_types'
 import { logger } from '../helpers/logger'
+import { getGoogleAuth } from '../helpers/google-auth'
 
 /**
  * HTML etiketleri/&nbsp; temizler, Türk para formatını ('1.234,56') float'a çevirir.
@@ -39,25 +39,16 @@ export default class DovizsheetPlugin extends PluginBase {
   }
 
   protected async fetchProducts(): Promise<RawProduct[]> {
-    const credPath = process.env.GOOGLE_CREDENTIALS_PATH
     // DOVIZSHEET_ID önceliklidir; yoksa GOOGLE_SHEETS_ID fallback
     const sheetId = process.env.DOVIZSHEET_ID || process.env.GOOGLE_SHEETS_ID
 
-    if (!credPath) {
-      throw new Error(
-        `[${this.name}] GOOGLE_CREDENTIALS_PATH env değişkeni gerekli (Google service account JSON yolu)`,
-      )
-    }
     if (!sheetId) {
       throw new Error(
         `[${this.name}] DOVIZSHEET_ID (veya GOOGLE_SHEETS_ID) env değişkeni gerekli`,
       )
     }
 
-    const auth = new google.auth.GoogleAuth({
-      keyFile: path.resolve(credPath),
-      scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
-    })
+    const auth = getGoogleAuth(['https://www.googleapis.com/auth/spreadsheets.readonly'])
 
     const sheets = google.sheets({ version: 'v4', auth })
     const range = 'Doviz!A1:H10000'
