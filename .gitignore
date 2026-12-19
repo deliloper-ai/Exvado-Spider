@@ -53,3 +53,7 @@ civ-prod-test.mjs
 
 # Claude Code config
 .claude/
+
+# Pars manuel XML upload — runtime oluşuyor
+public/manual/pars.xml
+public/manual/pars.meta.json

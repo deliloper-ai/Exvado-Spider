@@ -9,11 +9,15 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table"
 import {
-  RefreshCw, CheckCircle, XCircle, PlayCircle, StopCircle, Activity, Clock, Loader2, AlertCircle, Package, Boxes,
+  RefreshCw, CheckCircle, XCircle, PlayCircle, StopCircle, Activity, Clock, Loader2, AlertCircle, Package, Boxes, Upload, FileText,
 } from "lucide-react"
-import { syncApiService } from "@/lib/api"
-import type { SyncStatusResponse, SyncTriggerMode } from "@/lib/api/sync.service"
+import { syncApiService, parsXmlService } from "@/lib/api"
+import type { SyncStatusResponse, SyncTriggerMode, ParsXmlMeta } from "@/lib/api/sync.service"
 import { useToast } from "@/hooks/use-toast"
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr)
@@ -40,6 +44,44 @@ export default function CronSyncPage() {
   const [data, setData] = useState<SyncStatusResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+
+  // Pars XML manuel upload
+  const [parsModalOpen, setParsModalOpen] = useState(false)
+  const [parsMeta, setParsMeta] = useState<ParsXmlMeta | null>(null)
+  const [parsFile, setParsFile] = useState<File | null>(null)
+  const [parsUploading, setParsUploading] = useState(false)
+  const [parsTriggerAfter, setParsTriggerAfter] = useState(true)
+
+  const refreshParsMeta = useCallback(async () => {
+    try {
+      const res = await parsXmlService.getLast()
+      if (res.success) setParsMeta(res.data ?? null)
+    } catch {}
+  }, [])
+
+  useEffect(() => { refreshParsMeta() }, [refreshParsMeta])
+
+  const handleParsUpload = async () => {
+    if (!parsFile) return
+    setParsUploading(true)
+    try {
+      const res = await parsXmlService.upload(parsFile)
+      if (!res.success) throw new Error(res.error || 'Yükleme başarısız')
+      setParsMeta(res.data ?? null)
+      toast({ title: 'XML yüklendi', description: `${parsFile.name} (${(parsFile.size / 1024).toFixed(0)} KB)` })
+      setParsModalOpen(false)
+      setParsFile(null)
+      if (parsTriggerAfter) {
+        await syncApiService.triggerSupplier('Pars', 'full')
+        toast({ title: 'Pars sync başlatıldı', description: 'Yüklenen XML işleniyor' })
+        setTimeout(fetchStatus, 1000)
+      }
+    } catch (err: any) {
+      toast({ title: 'Hata', description: err.message || 'Yükleme başarısız', variant: 'destructive' })
+    } finally {
+      setParsUploading(false)
+    }
+  }
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -249,8 +291,26 @@ export default function CronSyncPage() {
                       ) : (
                         <span className="text-xs text-gray-400 italic">Hiç sync yapılmadı</span>
                       )}
+                      {name === 'Pars' && parsMeta && (
+                        <div className="flex items-center gap-1 mt-1 text-[10px] text-indigo-600 dark:text-indigo-400" title={`Yüklenen: ${parsMeta.filename} (${(parsMeta.size / 1024).toFixed(0)} KB)`}>
+                          <FileText className="h-3 w-3" />
+                          <span>XML: {formatDate(parsMeta.uploadedAt)}</span>
+                        </div>
+                      )}
                     </div>
                     <div className="flex items-center gap-1">
+                      {name === 'Pars' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          onClick={() => setParsModalOpen(true)}
+                          disabled={parsUploading || data?.isRunning}
+                          title="XML dosyası yükle (manuel import)"
+                        >
+                          <Upload className="h-3.5 w-3.5 text-indigo-600" />
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
@@ -341,6 +401,59 @@ export default function CronSyncPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={parsModalOpen} onOpenChange={(o) => { setParsModalOpen(o); if (!o) setParsFile(null) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Pars — Manuel XML Yükle</DialogTitle>
+            <DialogDescription>
+              Pars'ın Cloudflare koruması nedeniyle otomatik XML çekilemiyor.
+              XML dosyasını manuel yükleyerek ürün güncellemesi yapabilirsin.
+              {parsMeta && (
+                <span className="block mt-2 text-xs text-gray-500">
+                  Son yükleme: <b>{parsMeta.filename}</b> · {(parsMeta.size / 1024).toFixed(0)} KB · {formatDate(parsMeta.uploadedAt)}
+                </span>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <Input
+              type="file"
+              accept=".xml,application/xml,text/xml"
+              onChange={(e) => setParsFile(e.target.files?.[0] ?? null)}
+              disabled={parsUploading}
+            />
+            {parsFile && (
+              <div className="text-xs text-gray-600">
+                Seçilen: <b>{parsFile.name}</b> ({(parsFile.size / 1024).toFixed(0)} KB)
+              </div>
+            )}
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={parsTriggerAfter}
+                onChange={(e) => setParsTriggerAfter(e.target.checked)}
+                disabled={parsUploading}
+              />
+              Yükleme sonrası Pars sync'ini otomatik başlat
+            </label>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setParsModalOpen(false)} disabled={parsUploading}>İptal</Button>
+            <Button
+              onClick={handleParsUpload}
+              disabled={!parsFile || parsUploading}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              {parsUploading
+                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Yükleniyor…</>
+                : <><Upload className="h-4 w-4 mr-2" /> Yükle{parsTriggerAfter ? ' ve Sync Başlat' : ''}</>}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   )
 }

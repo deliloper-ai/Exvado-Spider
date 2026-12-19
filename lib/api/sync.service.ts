@@ -60,3 +60,21 @@ export const syncApiService = {
     return api.post('/api/sync/stop', {})
   },
 }
+
+export interface ParsXmlMeta {
+  filename: string
+  size: number
+  uploadedAt: string
+  uploadedBy: string | null
+}
+
+export const parsXmlService = {
+  getLast: async (): Promise<ApiResponse<ParsXmlMeta | null>> => {
+    return api.get('/api/suppliers/pars/upload-xml')
+  },
+  upload: async (file: File): Promise<ApiResponse<ParsXmlMeta>> => {
+    const fd = new FormData()
+    fd.append('xml', file)
+    return api.upload('/api/suppliers/pars/upload-xml', fd)
+  },
+}
