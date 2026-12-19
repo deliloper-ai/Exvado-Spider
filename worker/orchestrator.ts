@@ -17,7 +17,10 @@ export interface SyncOptions {
 
 const DEFAULT_OPTIONS: Required<SyncOptions> = {
   mode: 'full',
-  enableSafetyThreshold: false,     // şimdilik kapalı — hepsini sweep et
+  // Sweep güvenlik eşiği: XML'den gelen ürün sayısı önceki total'un %80'inden azsa
+  // sweep atlanır. Pars/Ital gibi büyük tedarikçilerde dummy/kısmi XML upload
+  // sebebiyle kitlesel stok=0 kazasını önler.
+  enableSafetyThreshold: true,
   thresholdPercent: 0.80,
 }
 
