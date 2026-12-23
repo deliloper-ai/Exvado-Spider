@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateRequest, isAuthError } from '@/lib/middleware/auth'
+import { prisma } from '@/lib/db/prisma'
+
+async function getApiKey(): Promise<string | null> {
+  const row = await prisma.setting.findUnique({ where: { name: 'openai_api_key' } }).catch(() => null)
+  if (row?.status) return row.status
+  const envKey = process.env.OPENAI_API_KEY
+  if (!envKey || envKey === 'sk-your-api-key-here') return null
+  return envKey
+}
 
 const SYSTEM_PROMPT_META = `Sen bir e-ticaret SEO uzmanısın. bolbolbul.com için meta içerikleri üretiyorsun.
 
@@ -93,8 +102,8 @@ async function callOpenAI(
   userPrompt: string,
   jsonMode: boolean
 ): Promise<string> {
-  const apiKey = process.env.OPENAI_API_KEY
-  if (!apiKey || apiKey === 'sk-your-api-key-here') {
+  const apiKey = await getApiKey()
+  if (!apiKey) {
     throw new Error('API_KEY_NOT_CONFIGURED')
   }
 
@@ -200,7 +209,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     if (error.message === 'API_KEY_NOT_CONFIGURED') {
       return NextResponse.json(
-        { success: false, error: 'OpenAI API key yapılandırılmamış. .env dosyasına OPENAI_API_KEY ekleyin.' },
+        { success: false, error: 'OpenAI API key yapılandırılmamış. Ayarlar > AI Entegrasyonu bölümünden ekleyin.' },
         { status: 400 }
       )
     }

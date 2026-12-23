@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { MainLayout } from "@/components/layout/main-layout"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -15,8 +15,10 @@ import {
   EyeOff,
   CheckCircle,
   AlertCircle,
+  Sparkles,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { api } from "@/lib/api"
 
 export default function SettingsPage() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
@@ -39,6 +41,55 @@ export default function SettingsPage() {
     newPassword: "",
     confirmPassword: "",
   })
+
+  // OpenAI API key state
+  const [openaiMasked, setOpenaiMasked] = useState<string | null>(null)
+  const [openaiSource, setOpenaiSource] = useState<'db' | 'env' | 'none'>('none')
+  const [openaiInput, setOpenaiInput] = useState("")
+  const [openaiShow, setOpenaiShow] = useState(false)
+  const [openaiSaving, setOpenaiSaving] = useState(false)
+
+  useEffect(() => {
+    api.get<{ success: boolean; data: { masked: string | null; source: 'db' | 'env' | 'none' } }>('/api/settings/openai-key')
+      .then(res => {
+        if (res.success) {
+          setOpenaiMasked(res.data.masked)
+          setOpenaiSource(res.data.source)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  const handleOpenaiSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setErrorMessage(null)
+    setSuccessMessage(null)
+    const key = openaiInput.trim()
+    if (!key.startsWith('sk-') || key.length < 20) {
+      setErrorMessage("Geçersiz OpenAI API key formatı (sk- ile başlamalı)")
+      return
+    }
+    setOpenaiSaving(true)
+    try {
+      const res = await api.put<{ success: boolean; data: { masked: string; source: 'db' }; error?: string }>(
+        '/api/settings/openai-key',
+        { key }
+      )
+      if (res.success) {
+        setOpenaiMasked(res.data.masked)
+        setOpenaiSource('db')
+        setOpenaiInput("")
+        setSuccessMessage("OpenAI API key güncellendi")
+        setTimeout(() => setSuccessMessage(null), 3000)
+      } else {
+        setErrorMessage(res.error || "Kaydedilemedi")
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Kaydedilemedi")
+    } finally {
+      setOpenaiSaving(false)
+    }
+  }
 
   const handleProfileUpdate = (e: React.FormEvent) => {
     e.preventDefault()
@@ -303,6 +354,70 @@ export default function SettingsPage() {
                 <Button type="submit" variant="outline" className="border-green-300 text-green-700 hover:bg-green-50">
                   <Lock className="h-4 w-4 mr-2" />
                   Şifreyi Güncelle
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* AI Integration Card */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-purple-600" />
+              AI Entegrasyonu (OpenAI)
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Ürün başlık, meta ve açıklama üretimi için OpenAI API key
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleOpenaiSave} className="space-y-4">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Mevcut:</span>
+                {openaiMasked ? (
+                  <>
+                    <code className="px-2 py-1 bg-muted rounded font-mono">{openaiMasked}</code>
+                    <Badge variant={openaiSource === 'db' ? 'default' : 'secondary'} className="text-xs">
+                      {openaiSource === 'db' ? 'Panel' : 'Env'}
+                    </Badge>
+                  </>
+                ) : (
+                  <Badge variant="destructive" className="text-xs">Tanımlı değil</Badge>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="openaiKey" className="text-xs">
+                  Yeni API Key
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="openaiKey"
+                    type={openaiShow ? "text" : "password"}
+                    value={openaiInput}
+                    onChange={(e) => setOpenaiInput(e.target.value)}
+                    className="text-sm pr-10 font-mono"
+                    placeholder="sk-..."
+                    autoComplete="off"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setOpenaiShow(!openaiShow)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    {openaiShow ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Girdiğiniz key veritabanına şifrelenmeden kaydedilir. Panel'de güncellemek, env'deki değeri geçersiz kılar.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 pt-4 border-t">
+                <Button type="submit" disabled={openaiSaving} className="bg-purple-600 hover:bg-purple-700 text-white">
+                  <Save className="h-4 w-4 mr-2" />
+                  {openaiSaving ? "Kaydediliyor..." : "Key'i Kaydet"}
                 </Button>
               </div>
             </form>
