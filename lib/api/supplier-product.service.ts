@@ -26,6 +26,8 @@ export interface SupplierProductFilters {
   envanterStatus?: '0' | '1'
   stockStatus?: 'in_stock' | 'out_of_stock'
   sortOrder?: 'asc' | 'desc'
+  priceMin?: number
+  priceMax?: number
 }
 
 const BASE_URL = '/api/supplier-products'

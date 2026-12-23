@@ -17,6 +17,8 @@ export async function GET(request: NextRequest) {
     const envanterStatus = searchParams.get('envanterStatus')
     const stockStatus = searchParams.get('stockStatus')
     const sortOrder = (searchParams.get('sortOrder') || 'desc') as 'asc' | 'desc'
+    const priceMin = searchParams.get('priceMin')
+    const priceMax = searchParams.get('priceMax')
 
     const where: Record<string, unknown> = {}
 
@@ -46,6 +48,13 @@ export async function GET(request: NextRequest) {
         { stock: null },
         { productStockStatus: 'Yok' },
       ]
+    }
+
+    if (priceMin || priceMax) {
+      const priceWhere: Record<string, number> = {}
+      if (priceMin) priceWhere.gte = parseFloat(priceMin)
+      if (priceMax) priceWhere.lte = parseFloat(priceMax)
+      where.netPriceWithVAT = priceWhere
     }
 
     const [products, total] = await Promise.all([

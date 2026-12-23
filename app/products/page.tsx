@@ -25,6 +25,7 @@ import {
 } from "@/lib/api"
 import type { SupplierProductDTO } from "@/lib/api/supplier-product.service"
 import { useToast } from "@/hooks/use-toast"
+import { CategoryCombobox } from "@/components/ui/category-combobox"
 
 function flattenCategoryTree(nodes: any[], depth = 0): { id: string; name: string; depth: number }[] {
   const result: { id: string; name: string; depth: number }[] = []
@@ -52,6 +53,8 @@ export default function ProductsPage() {
   const [supplierFilter, setSupplierFilter] = useState("all")
   const [envanterFilter, setEnvanterFilter] = useState("all") // all | 0 | 1
   const [stockFilter, setStockFilter] = useState("all") // all | in_stock | out_of_stock
+  const [priceMin, setPriceMin] = useState("")
+  const [priceMax, setPriceMax] = useState("")
 
   // Master data
   const [suppliers, setSuppliers] = useState<{ id: string; name: string }[]>([])
@@ -84,6 +87,8 @@ export default function ProductsPage() {
       if (envanterFilter !== "all") filters.envanterStatus = envanterFilter
       if (stockFilter === "in_stock") filters.stockStatus = "in_stock"
       if (stockFilter === "out_of_stock") filters.stockStatus = "out_of_stock"
+      if (priceMin) filters.priceMin = parseFloat(priceMin)
+      if (priceMax) filters.priceMax = parseFloat(priceMax)
 
       const res = await supplierProductService.getAll(filters)
       if (res.success) {
@@ -96,7 +101,7 @@ export default function ProductsPage() {
     } finally {
       setLoading(false)
     }
-  }, [page, limit, search, supplierFilter, envanterFilter, stockFilter, toast])
+  }, [page, limit, search, supplierFilter, envanterFilter, stockFilter, priceMin, priceMax, toast])
 
   useEffect(() => {
     const t = setTimeout(fetchProducts, 300)
@@ -200,8 +205,25 @@ export default function ProductsPage() {
               <SelectItem value="out_of_stock">Stokta Yok</SelectItem>
             </SelectContent>
           </Select>
-          {(search || supplierFilter !== "all" || envanterFilter !== "all" || stockFilter !== "all") && (
-            <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setSupplierFilter("all"); setEnvanterFilter("all"); setStockFilter("all"); setPage(1) }} className="h-9 text-xs">
+          <div className="flex items-center gap-1">
+            <Input
+              type="number"
+              placeholder="Min ₺"
+              value={priceMin}
+              onChange={(e) => { setPriceMin(e.target.value); setPage(1) }}
+              className="w-[90px] h-9 bg-white text-xs"
+            />
+            <span className="text-gray-400 text-xs">–</span>
+            <Input
+              type="number"
+              placeholder="Max ₺"
+              value={priceMax}
+              onChange={(e) => { setPriceMax(e.target.value); setPage(1) }}
+              className="w-[90px] h-9 bg-white text-xs"
+            />
+          </div>
+          {(search || supplierFilter !== "all" || envanterFilter !== "all" || stockFilter !== "all" || priceMin || priceMax) && (
+            <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setSupplierFilter("all"); setEnvanterFilter("all"); setStockFilter("all"); setPriceMin(""); setPriceMax(""); setPage(1) }} className="h-9 text-xs">
               <X className="h-3.5 w-3.5 mr-1" /> Temizle
             </Button>
           )}
@@ -320,16 +342,13 @@ export default function ProductsPage() {
               <div className="space-y-3">
                 <div>
                   <Label className="text-xs">Kategori *</Label>
-                  <Select value={addForm.categoryId} onValueChange={(v) => setAddForm(f => ({ ...f, categoryId: v }))}>
-                    <SelectTrigger className="mt-1"><SelectValue placeholder="Kategori seçin" /></SelectTrigger>
-                    <SelectContent>
-                      {categories.map(c => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {"—".repeat(c.depth)} {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="mt-1">
+                    <CategoryCombobox
+                      categories={categories}
+                      value={addForm.categoryId}
+                      onChange={(v) => setAddForm(f => ({ ...f, categoryId: v }))}
+                    />
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { CategoryCombobox } from "@/components/ui/category-combobox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Separator } from "@/components/ui/separator"
@@ -429,8 +430,12 @@ export default function ProductEditPage({ params }: { params: Promise<{ id: stri
   }, [id])
 
   const handleSave = async () => {
-    if (isNew && !categoryId) {
+    if (!categoryId) {
       toast({ title: "Hata", description: "Kategori seçimi zorunludur", variant: "destructive" })
+      return
+    }
+    if (!product.desi) {
+      toast({ title: "Hata", description: "Desi seçimi zorunludur", variant: "destructive" })
       return
     }
     setSaving(true)
@@ -793,18 +798,12 @@ export default function ProductEditPage({ params }: { params: Promise<{ id: stri
                   {/* Kategori Seçimi */}
                   <div className="mt-5">
                     <Label className="text-xs text-slate-500 dark:text-slate-400 mb-1.5 block">Kategori</Label>
-                    <Select value={categoryId} onValueChange={setCategoryId}>
-                      <SelectTrigger className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 rounded-lg">
-                        <SelectValue placeholder="Kategori seçin" />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-80">
-                        {categories.map(c => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {"— ".repeat(c.depth)}{c.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <CategoryCombobox
+                      categories={categories}
+                      value={categoryId}
+                      onChange={setCategoryId}
+                      className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 rounded-lg"
+                    />
                   </div>
                 </div>
               </div>

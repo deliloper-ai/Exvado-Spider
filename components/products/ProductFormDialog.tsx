@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { CategoryCombobox } from "@/components/ui/category-combobox"
 import { Switch } from "@/components/ui/switch"
 import {
   Select,
@@ -313,6 +314,14 @@ export function ProductFormDialog({
       toast({ title: "Hata", description: "Ürün adı zorunludur", variant: "destructive" })
       return
     }
+    if (!form.categoryId) {
+      toast({ title: "Hata", description: "Kategori seçimi zorunludur", variant: "destructive" })
+      return
+    }
+    if (!form.desi) {
+      toast({ title: "Hata", description: "Desi seçimi zorunludur", variant: "destructive" })
+      return
+    }
 
     setLoading(true)
 
@@ -461,22 +470,12 @@ export function ProductFormDialog({
 
               <div>
                 <Label htmlFor="categoryId">Kategori</Label>
-                <Select
-                  value={form.categoryId || "none"}
-                  onValueChange={(v) => setField("categoryId", v === "none" ? "" : v)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Kategori seçin" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Kategori Yok</SelectItem>
-                    {flatCategories.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>
-                        {"—".repeat(cat.depth)} {cat.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <CategoryCombobox
+                  categories={flatCategories}
+                  value={form.categoryId}
+                  onChange={(v) => setField("categoryId", v)}
+                  allowClear
+                />
               </div>
 
               <div>
