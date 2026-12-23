@@ -1,20 +1,17 @@
+import { api } from './client'
+
 type MetaResponse = { title: string; description: string }
 type DescriptionResponse = { description: string }
 
 async function generate<T>(type: string, params: Record<string, any>): Promise<T> {
-  const response = await fetch('/api/ai/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type, params }),
-  })
-
-  const data = await response.json()
-
-  if (!response.ok || !data.success) {
-    throw new Error(data.error || 'AI içerik üretilirken bir hata oluştu')
+  const res = await api.post<{ success: boolean; data: T; error?: string }>(
+    '/api/ai/generate',
+    { type, params }
+  )
+  if (!res.success) {
+    throw new Error(res.error || 'AI içerik üretilirken bir hata oluştu')
   }
-
-  return data.data
+  return res.data
 }
 
 export const aiService = {
